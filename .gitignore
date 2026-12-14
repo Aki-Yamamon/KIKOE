@@ -1,0 +1,36 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# 入出力データ
+data/
+
+# 音声ファイル
+*.[wW][aA][vV]
+*.[mM][pP]3
+*.[fF][lL][aA][cC]
+*.[oO][gG][gG]
+*.[mM]4[aA]
+*.[aA][aA][cC]
+*.[aA][iI][fF]
+*.[aA][iI][fF][fF]
+
+# 解析で生成されるバイナリ
+*.npy
+*.npz
+
+# 書き込み途中の一時ファイル
+*.tmp
+
+# OS・エディタ
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
