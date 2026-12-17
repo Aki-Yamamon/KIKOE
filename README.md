@@ -8,22 +8,22 @@ wavを読み込み、後続処理が使いやすい `.npy`（波形）と `meta.
 
 ```bash
 uv sync
-uv run mytool run   # 初回は data/input と data/output が作られる
+uv run kikoe run   # 初回は data/input と data/output が作られる
 ```
 
-`data/input/` にwavを置いて、もう一度 `uv run mytool run` を実行します。
+`data/input/` にwavを置いて、もう一度 `uv run kikoe run` を実行します。
 
 特定のファイルだけ変換する場合は、ファイル名を指定します（複数可）。
 
 ```bash
-uv run mytool run a.wav b.wav
+uv run kikoe run a.wav b.wav
 ```
 
 ## 構成
 
 ```text
-src/mytool/cli.py       コマンドの入口
-src/mytool/inputwav.py  wavの読み込み
+src/kikoe/cli.py       コマンドの入口
+src/kikoe/inputwav.py  wavの読み込み
 data/input/             入力（Git管理外）
 data/output/<wav名>/    出力（Git管理外）
     waveform.npy
@@ -66,6 +66,6 @@ NumPy、SciPy、Matplotlibなどでそのまま扱えます。他の言語では
 
 ## 機能の追加
 
-`src/mytool/` にモジュールを足し、`cli.py` の `main()` にサブコマンドを登録します。
+`src/kikoe/` にモジュールを足し、`cli.py` の `main()` にサブコマンドを登録します。
 ライブラリは `uv add <名前>` で追加します。
 出力のキーや形を変える場合は `schema_version` を上げてください。
