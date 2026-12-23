@@ -118,6 +118,27 @@ def run_transcribe(args: argparse.Namespace) -> int:
     return 1 if failed else 0
 
 
+def run_serve(args: argparse.Namespace) -> int:
+    if not Path("pyproject.toml").is_file():
+        print("プロジェクトのルートで実行してください", file=sys.stderr)
+        return 1
+    INPUT_DIR.mkdir(parents=True, exist_ok=True)
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+
+    import uvicorn  # serve を使うときだけ必要
+
+    from kikoe.viewer.app import create_app
+
+    if args.host not in ("127.0.0.1", "localhost", "::1"):
+        print(
+            "注意: 認証はありません。信頼できるネットワーク内だけで使ってください",
+            file=sys.stderr,
+        )
+    print(f"http://{args.host}:{args.port}/ を開いてください（Ctrl+C で終了）")
+    uvicorn.run(create_app(OUTPUT_DIR, INPUT_DIR), host=args.host, port=args.port)
+    return 0
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="kikoe")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -132,6 +153,11 @@ def main() -> None:
     p_tr.add_argument("--no-timestamps", action="store_true", help="transcript.txt を時刻なしにする")
     p_tr.add_argument("--no-vad", action="store_true", help="無音除去(VAD)を使わない（歌など向け）")
     p_tr.set_defaults(func=run_transcribe)
+
+    p_sv = sub.add_parser("serve", help="ブラウザで見るためのローカルサーバーを起動する")
+    p_sv.add_argument("--host", default="127.0.0.1", help="待ち受けるアドレス（既定: 127.0.0.1）")
+    p_sv.add_argument("--port", type=int, default=8000, help="ポート番号（既定: 8000）")
+    p_sv.set_defaults(func=run_serve)
 
     args = parser.parse_args()
     sys.exit(args.func(args))
