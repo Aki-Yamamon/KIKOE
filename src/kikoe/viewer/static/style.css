@@ -1,3 +1,21 @@
 body { font-family: sans-serif; margin: 1.5rem; }
 pre { background: #f4f4f4; padding: 0.75rem; overflow-x: auto; }
-#waveform { border: 1px solid #ddd; }
+/* 波形とスペクトログラムの左右の端を揃えるため、どちらにも枠線は付けない */
+#waveform { background: #fafafa; }
+#spec-box { position: relative; }
+#spectrogram { display: block; width: 100%; height: 200px; background: #000; }
+#bands, #playhead { position: absolute; top: 0; bottom: 0; pointer-events: none; }
+#bands { left: 0; right: 0; }
+.band { position: absolute; top: 0; bottom: 0; background: rgba(0, 160, 255, 0.10);
+        border-left: 1px solid rgba(0, 200, 255, 0.5); pointer-events: auto; cursor: pointer; }
+.band.active { background: rgba(255, 200, 0, 0.30); }
+#playhead { width: 1px; background: #fff; box-shadow: 0 0 2px #000; left: 0; }
+#slider { width: 100%; }
+#current { min-height: 1.5em; font-size: 1.2rem; }
+#segments { max-height: 20rem; overflow-y: auto; border: 1px solid #ddd; padding: 0.5rem 0.5rem 0.5rem 2.5rem; }
+#segments li { cursor: pointer; padding: 0.1rem 0.3rem; }
+#segments li:hover { background: #eef; }
+#segments li.active { background: #ffe9a8; }
+.seg-time { color: #666; font-family: monospace; margin-right: 0.5rem; }
+#rec-level { width: 240px; vertical-align: middle; }
+#rec-time { margin-left: 0.5rem; font-family: monospace; }

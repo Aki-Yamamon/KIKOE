@@ -82,6 +82,8 @@ def run_transcribe(args: argparse.Namespace) -> int:
         print("プロジェクトのルートで実行してください", file=sys.stderr)
         return 1
 
+    if not _threads_ok(args):
+        return 1
     if args.names:
         # run と同じく wav のファイル名で指定する（拡張子なしでも可）
         dirs = [OUTPUT_DIR / Path(n).stem for n in dict.fromkeys(args.names)]
@@ -100,7 +102,7 @@ def run_transcribe(args: argparse.Namespace) -> int:
 
     print(f"モデル読み込み: {args.model}（初回はダウンロードに時間がかかります）")
     try:
-        model = load_model(args.model)
+        model = load_model(args.model, args.threads)
     except Exception as e:
         print(f"NG: モデルを読み込めません: {e}", file=sys.stderr)
         return 1
@@ -115,6 +117,63 @@ def run_transcribe(args: argparse.Namespace) -> int:
         except Exception as e:  # 1件の失敗で全体を止めない
             failed += 1
             print(f"NG: {out.name}: {e}", file=sys.stderr)
+    return 1 if failed else 0
+
+
+def _threads_ok(args: argparse.Namespace) -> bool:
+    if args.threads < 0:
+        print("--threads は 0 以上にしてください（0 は既定）", file=sys.stderr)
+        return False
+    return True
+
+
+def _parse_clips(text: str) -> list[float] | None:
+    """"3,5,10" → [3.0, 5.0, 10.0]。空または "0" は測らない（[]）。不正なら None。"""
+    items = [t.strip() for t in text.split(",") if t.strip()]
+    if not items or items == ["0"]:
+        return []
+    try:
+        values = [float(x) for x in items]
+    except ValueError:
+        return None
+    return values if all(0 < v < float("inf") for v in values) else None
+
+
+def run_bench(args: argparse.Namespace) -> int:
+    if not Path("pyproject.toml").is_file():
+        print("プロジェクトのルートで実行してください", file=sys.stderr)
+        return 1
+    if not _threads_ok(args):
+        return 1
+    models = [m.strip() for m in args.models.split(",") if m.strip()]
+    if not models:
+        print("--models にモデル名を指定してください", file=sys.stderr)
+        return 1
+    if not (args.seconds > 0 and args.seconds < float("inf")):
+        print("--seconds は 0 より大きい数にしてください", file=sys.stderr)
+        return 1
+
+    clips = _parse_clips(args.clips)
+    if clips is None:
+        print("--clips は「3,5,10」のように、正の数をカンマで区切って指定してください（測らないなら 0）", file=sys.stderr)
+        return 1
+
+    if args.name:
+        out = OUTPUT_DIR / Path(args.name).stem
+        if not (out / "meta.json").is_file():
+            print(f"{OUTPUT_DIR} に変換済みの出力がありません（先に kikoe run）: {out.name}", file=sys.stderr)
+            return 1
+    else:
+        found = sorted(p.parent for p in OUTPUT_DIR.glob("*/meta.json"))
+        if not found:
+            print("変換済みの出力がありません。先に uv run kikoe run を実行してください")
+            return 0
+        out = found[0]
+
+    from kikoe.bench import bench  # 測るときだけ読み込む
+
+    print("測定中です。モデルが大きいほど時間がかかります（初回はダウンロードもあります）")
+    failed = bench(out, models, args.seconds, args.lang, not args.no_vad, clips, args.threads)
     return 1 if failed else 0
 
 
@@ -135,7 +194,7 @@ def run_serve(args: argparse.Namespace) -> int:
             file=sys.stderr,
         )
     print(f"http://{args.host}:{args.port}/ を開いてください（Ctrl+C で終了）")
-    uvicorn.run(create_app(OUTPUT_DIR, INPUT_DIR), host=args.host, port=args.port)
+    uvicorn.run(create_app(OUTPUT_DIR, INPUT_DIR, convert=convert), host=args.host, port=args.port)
     return 0
 
 
@@ -151,8 +210,26 @@ def main() -> None:
     p_tr.add_argument("--lang", choices=LANGS, default="ja", help="認識する言語（既定: ja）")
     p_tr.add_argument("--model", default=DEFAULT_MODEL, help=f"モデル名（既定: {DEFAULT_MODEL}）")
     p_tr.add_argument("--no-timestamps", action="store_true", help="transcript.txt を時刻なしにする")
+    p_tr.add_argument(
+        "--threads", type=int, default=0, help="計算に使うCPUスレッド数（既定: 0 = ライブラリ任せ）"
+    )
     p_tr.add_argument("--no-vad", action="store_true", help="無音除去(VAD)を使わない（歌など向け）")
     p_tr.set_defaults(func=run_transcribe)
+
+    p_bn = sub.add_parser("bench", help="文字起こしの処理時間を測る（リアルタイムにできるかの目安）")
+    p_bn.add_argument("name", nargs="?", help="対象のwavのファイル名（省略すると変換済みの最初の1件）")
+    p_bn.add_argument("--models", default="small,medium", help="カンマ区切り（既定: small,medium）")
+    p_bn.add_argument("--seconds", type=float, default=60.0, help="測る音声の長さ・秒（既定: 60）")
+    p_bn.add_argument(
+        "--clips", default="3,5,10",
+        help="短い音声1回の認識時間を測る長さ・秒（既定: 3,5,10。測らないなら 0）",
+    )
+    p_bn.add_argument("--lang", choices=LANGS, default="ja", help="認識する言語（既定: ja）")
+    p_bn.add_argument(
+        "--threads", type=int, default=0, help="計算に使うCPUスレッド数（既定: 0 = ライブラリ任せ）"
+    )
+    p_bn.add_argument("--no-vad", action="store_true", help="無音除去(VAD)を使わない")
+    p_bn.set_defaults(func=run_bench)
 
     p_sv = sub.add_parser("serve", help="ブラウザで見るためのローカルサーバーを起動する")
     p_sv.add_argument("--host", default="127.0.0.1", help="待ち受けるアドレス（既定: 127.0.0.1）")
