@@ -193,8 +193,18 @@ def run_serve(args: argparse.Namespace) -> int:
             "注意: 認証はありません。信頼できるネットワーク内だけで使ってください",
             file=sys.stderr,
         )
+    live = None
+    if not args.no_live:
+        if not _threads_ok(args):
+            return 1
+        from kikoe.live import LiveTranscriber
+
+        live = LiveTranscriber(INPUT_DIR, args.lang, args.model, args.threads)
+        live.start()  # モデルの読み込みは裏で進む
+
     print(f"http://{args.host}:{args.port}/ を開いてください（Ctrl+C で終了）")
-    uvicorn.run(create_app(OUTPUT_DIR, INPUT_DIR, convert=convert), host=args.host, port=args.port)
+    app = create_app(OUTPUT_DIR, INPUT_DIR, convert=convert, live=live)
+    uvicorn.run(app, host=args.host, port=args.port)
     return 0
 
 
@@ -234,6 +244,10 @@ def main() -> None:
     p_sv = sub.add_parser("serve", help="ブラウザで見るためのローカルサーバーを起動する")
     p_sv.add_argument("--host", default="127.0.0.1", help="待ち受けるアドレス（既定: 127.0.0.1）")
     p_sv.add_argument("--port", type=int, default=8000, help="ポート番号（既定: 8000）")
+    p_sv.add_argument("--lang", choices=LANGS, default="ja", help="録音中の認識の言語（既定: ja）")
+    p_sv.add_argument("--model", default=DEFAULT_MODEL, help=f"録音中の認識モデル（既定: {DEFAULT_MODEL}）")
+    p_sv.add_argument("--threads", type=int, default=0, help="計算に使うCPUスレッド数（既定: 0）")
+    p_sv.add_argument("--no-live", action="store_true", help="録音中の文字起こしをしない")
     p_sv.set_defaults(func=run_serve)
 
     args = parser.parse_args()

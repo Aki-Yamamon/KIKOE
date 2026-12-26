@@ -17,6 +17,9 @@
     <meter id="rec-level" min="0" max="1" value="0"></meter>
     <span id="rec-status"></span>
   </p>
+  <h3>録音中の文字起こし</h3>
+  <p id="live-status"></p>
+  <ol id="live-lines"></ol>
 
   <h2>変換済みの音声</h2>
   <p id="empty" hidden>変換済みの出力がありません。先に <code>uv run kikoe run</code> を実行してください。</p>
@@ -54,5 +57,6 @@
   <script src="/static/pcm.js"></script>
   <script src="/static/record.js"></script>
   <script src="/static/app.js"></script>
+  <script src="/static/live.js"></script>
 </body>
 </html>

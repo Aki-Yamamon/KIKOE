@@ -28,9 +28,13 @@ class NoCacheStaticFiles(StaticFiles):
 
 
 def create_app(
-    output_dir: Path, input_dir: Path, convert: Callable[[Path], object] | None = None
+    output_dir: Path, input_dir: Path, convert: Callable[[Path], object] | None = None,
+    live=None,
 ) -> FastAPI:
-    """convert は、録音したwavを変換する関数（cli.convert）。None なら録音後に変換しない。"""
+    """convert は、録音したwavを変換する関数（cli.convert）。None なら録音後に変換しない。
+
+    live は、録音しながらの文字起こし（kikoe.live.LiveTranscriber）。None なら使わない。
+    """
     app = FastAPI(title="kikoe viewer")
 
     def item_dir(name: str) -> Path:
@@ -195,6 +199,14 @@ def create_app(
         if path is None:
             raise HTTPException(404, f"{input_dir} に元のwavがありません")
         return FileResponse(path, media_type="audio/wav")
+
+    @app.get("/api/live")
+    def get_live(response: Response) -> dict:
+        """録音中（または直前の録音）の文字起こし。"""
+        response.headers["Cache-Control"] = "no-store"
+        if live is None:
+            return {"status": "off", "name": None, "recording": False, "pending": 0, "lines": []}
+        return live.snapshot()
 
     @app.get("/")
     def index() -> FileResponse:
